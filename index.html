@@ -288,30 +288,68 @@
 
   <script>
     // ==========================================
-    // 1. STATE & DỮ LIỆU MẪU (Sẽ thay bằng /api/sync)
+    // 1. KHỞI TẠO STATE & KIỂM TRA ĐĂNG NHẬP
     // ==========================================
+    const token = localStorage.getItem('crm_token');
+    const shopInfo = JSON.parse(localStorage.getItem('crm_shop') || '{}');
+
+    if (!token) {
+      window.location.href = '/login.html';
+    }
+
     let AppData = {
-      shopName: "Tiệm Thời Trang Nắng",
-      pointRate: 100000, // 100.000đ = 1 điểm
-      vipThreshold: 3000000, // Trên 3 triệu = VIP
-      customers: [
-        { rowIndex: 2, phone: "0909123456", name: "Chị Minh Anh", tier: "VIP", points: 45, totalSpent: 4500000, lastOrder: "2026-12-01", notes: "Size M, hay mua đầm công sở" },
-        { rowIndex: 3, phone: "0918888999", name: "Anh Hoàng Nam", tier: "Mới", points: 12, totalSpent: 1200000, lastOrder: "2026-10-05", notes: "Mua tặng vợ, thích gói quà kỹ" },
-        { rowIndex: 4, phone: "0987654321", name: "Chị Thu Hà", tier: "VIP", points: 62, totalSpent: 6200000, lastOrder: "2026-09-20", notes: "Khách quen, hay chốt đơn qua Zalo" }
-      ],
-      orders: [
-        { id: "ORD01", date: "2026-12-01", phone: "0909123456", items: "2 Đầm lụa", amount: 1500000, pointsEarned: 15 },
-        { id: "ORD02", date: "2026-10-05", phone: "0918888999", items: "1 Túi xách", amount: 1200000, pointsEarned: 12 }
-      ]
+      shopName: shopInfo.shopName || "Cửa hàng của bạn",
+      pointRate: 100000,      // 100.000đ = 1 điểm
+      vipThreshold: 3000000,  // Trên 3 triệu = VIP
+      customers: [],
+      orders: []
     };
 
-    // Khởi tạo khi mở trang
     window.onload = function() {
-      // Kiểm tra token đăng nhập (bỏ comment khi nối API thật)
-      // if (!localStorage.getItem('crm_token')) window.location.href = '/login.html';
-      refreshAllUI();
-      // syncFromServer(); // Gọi API GET /api/sync chạy ngầm
+      document.getElementById('shopNameDisplay').innerText = `| ${AppData.shopName}`;
+      
+      // Nạp ngay dữ liệu cache trên máy (nếu có) để giao diện hiện tức thì 0ms
+      const cachedData = localStorage.getItem('crm_cache_' + shopInfo.shopName);
+      if (cachedData) {
+        const parsed = JSON.parse(cachedData);
+        AppData.customers = parsed.customers || [];
+        AppData.orders = parsed.orders || [];
+        refreshAllUI();
+      }
+
+      // Đồng bộ dữ liệu mới nhất từ Google Sheets chạy ngầm
+      syncFromServer();
     };
+
+    async function syncFromServer() {
+      const statusEl = document.getElementById('syncStatus');
+      statusEl.innerText = '↻ Đang tải dữ liệu...';
+      statusEl.classList.add('syncing');
+
+      try {
+        const res = await fetch('/api/sync', {
+          headers: { 'Authorization': 'Bearer ' + token }
+        });
+
+        if (res.status === 401) {
+          logout();
+          return;
+        }
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+
+        AppData.customers = data.customers;
+        AppData.orders = data.orders;
+        localStorage.setItem('crm_cache_' + shopInfo.shopName, JSON.stringify(data));
+        
+        refreshAllUI();
+        statusEl.innerText = '● Đã đồng bộ Sheet';
+        statusEl.classList.remove('syncing');
+      } catch (err) {
+        statusEl.innerText = '⚠ Lỗi tải Sheet';
+        showToast('Không thể đồng bộ từ máy chủ: ' + err.message);
+      }
+    }
 
     // ==========================================
     // 2. ĐIỀU HƯỚNG TAB
@@ -340,7 +378,6 @@
       const found = AppData.customers.find(c => c.phone.includes(q));
 
       if (found) {
-        // Tự động điền sang form bên phải
         document.getElementById('orderPhone').value = found.phone;
         document.getElementById('orderName').value = found.name;
         document.getElementById('orderNotes').value = found.notes || '';
@@ -364,7 +401,6 @@
           </div>
         `;
 
-        // Hiện lịch sử đơn hàng
         const custOrders = AppData.orders.filter(o => o.phone === found.phone);
         historyCard.style.display = 'block';
         document.getElementById('customerOrdersList').innerHTML = custOrders.length
@@ -374,7 +410,6 @@
             </div>`).join('')
           : 'Chưa có lịch sử đơn chi tiết.';
       } else {
-        // Khách mới hoàn toàn -> Đưa SĐT sang form tạo mới
         document.getElementById('orderPhone').value = q;
         document.getElementById('orderName').value = '';
         document.getElementById('orderNotes').value = '';
@@ -408,6 +443,7 @@
       const today = new Date().toISOString().split('T')[0];
 
       let customer = AppData.customers.find(c => c.phone === phone);
+      const isNewCustomer = !customer;
 
       if (customer) {
         customer.name = name;
@@ -425,19 +461,25 @@
           totalSpent: amount,
           lastOrder: today
         };
-        AppData.customers.unshift(customer);
+        AppData.customers.push(customer);
       }
 
-      AppData.orders.unshift({
-        id: 'ORD' + Date.now(),
+      const newOrder = {
+        id: 'ORD' + Date.now().toString().slice(-6),
         date: today,
-        phone, items, amount, pointsEarned
-      });
+        phone, items, amount, pointsEarned, pointsUsed
+      };
+      AppData.orders.unshift(newOrder);
 
-      // Cập nhật giao diện ngay lập tức (0ms)
+      // Cập nhật giao diện và cache ngay lập tức (0ms)
+      localStorage.setItem('crm_cache_' + shopInfo.shopName, JSON.stringify({
+        customers: AppData.customers,
+        orders: AppData.orders
+      }));
       refreshAllUI();
       document.getElementById('quickSearchInput').value = phone;
       handleQuickSearch();
+
       document.getElementById('orderItems').value = '';
       document.getElementById('orderAmount').value = '';
       document.getElementById('orderPointsUsed').value = '0';
@@ -445,8 +487,38 @@
 
       showToast(`✅ Đã lưu đơn & cộng +${pointsEarned} điểm cho ${name}`);
 
-      // Đồng bộ ngầm xuống Vercel -> Google Sheets
-      syncActionToServer('ADD_ORDER', { customer, items, amount, pointsEarned, pointsUsed });
+      // Gửi lệnh ghi xuống Google Sheets qua Vercel API
+      syncActionToServer('ADD_ORDER', { isNewCustomer, customer, order: newOrder });
+    }
+
+    async function syncActionToServer(type, payload) {
+      const statusEl = document.getElementById('syncStatus');
+      statusEl.innerText = '↻ Đang lưu Sheet...';
+      statusEl.classList.add('syncing');
+
+      try {
+        const res = await fetch('/api/action', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + token
+          },
+          body: JSON.stringify({ type, payload })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+
+        // Cập nhật chính xác rowIndex nếu vừa thêm khách mới
+        if (payload.isNewCustomer && data.rowIndex) {
+          payload.customer.rowIndex = data.rowIndex;
+        }
+
+        statusEl.innerText = '● Đã đồng bộ Sheet';
+        statusEl.classList.remove('syncing');
+      } catch (err) {
+        statusEl.innerText = '⚠ Lỗi mạng (Chưa lưu)';
+        showToast('⚠ Lỗi đồng bộ Sheet: ' + err.message);
+      }
     }
 
     // ==========================================
@@ -466,6 +538,7 @@
       const filtered = AppData.customers.filter(c => {
         if (filter === 'VIP') return c.tier === 'VIP';
         if (filter === 'SLEEP') {
+          if (!c.lastOrder) return false;
           const diffDays = (now - new Date(c.lastOrder)) / (1000 * 60 * 60 * 24);
           return diffDays > 60;
         }
@@ -493,6 +566,7 @@
     function renderReminders() {
       const now = new Date();
       const needCare = AppData.customers.filter(c => {
+        if (!c.lastOrder) return false;
         const diffDays = (now - new Date(c.lastOrder)) / (1000 * 60 * 60 * 24);
         return diffDays >= 45;
       });
@@ -524,9 +598,6 @@
       showToast('📋 Đã copy mẫu tin nhắn! Mở Zalo và dán để gửi.');
     }
 
-    // ==========================================
-    // 6. TIỆN ÍCH: XUẤT EXCEL CSV & ĐỒNG BỘ API
-    // ==========================================
     function exportCSV() {
       let csv = "\uFEFFSo Dien Thoai,Ten Khach Hang,Hang The,Diem Tich Luy,Tong Chi Tieu,Ngay Mua Cuoi,Ghi Chu\n";
       AppData.customers.forEach(c => {
@@ -537,31 +608,6 @@
       link.href = URL.createObjectURL(blob);
       link.download = `Khach_Hang_${new Date().toISOString().split('T')[0]}.csv`;
       link.click();
-    }
-
-    async function syncActionToServer(type, payload) {
-      const statusEl = document.getElementById('syncStatus');
-      statusEl.innerText = '↻ Đang lưu Sheet...';
-      statusEl.classList.add('syncing');
-
-      try {
-        // Mở comment đoạn fetch bên dưới khi bạn deploy kèm thư mục /api trên Vercel
-        /*
-        const res = await fetch('/api/action', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ type, payload })
-        });
-        if (!res.ok) throw new Error('Lỗi đồng bộ');
-        */
-        setTimeout(() => {
-          statusEl.innerText = '● Đã đồng bộ Sheet';
-          statusEl.classList.remove('syncing');
-        }, 600);
-      } catch (err) {
-        statusEl.innerText = '⚠ Lỗi mạng (Chưa lưu)';
-        showToast('⚠ Mất kết nối, dữ liệu tạm lưu trên máy.');
-      }
     }
 
     function formatMoney(num) {
@@ -577,7 +623,8 @@
 
     function logout() {
       localStorage.removeItem('crm_token');
-      showToast('Đã đăng xuất');
+      localStorage.removeItem('crm_shop');
+      window.location.href = '/login.html';
     }
   </script>
 </body>
