@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sổ Tay Khách Quen - Retail Micro-CRM</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background-color: var(--bg); color: var(--text); line-height: 1.5; }
+
+    /* Top Navigation */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .brand { font-weight: 700; font-size: 1.1rem; color: var(--primary); display: flex; align-items: center; gap: 8px; }
+    .sync-status { font-size: 0.8rem; color: var(--success); background: #dcfce7; padding: 4px 10px; border-radius: 20px; font-weight: 500; }
+    .sync-status.syncing { color: var(--warning); background: #fef3c7; }
+
+    /* Tabs */
+    nav {
+      display: flex;
+      gap: 8px;
+      padding: 12px 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+    }
+    .tab-btn {
+      padding: 8px 16px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-muted);
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.9rem;
+      white-space: nowrap;
+      transition: all 0.2s;
+    }
+    .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    /* Layout Container */
+    main { max-width: 1100px; margin: 20px auto; padding: 0 16px; }
+    .section { display: none; }
+    .section.active { display: block; }
+
+    /* Cards & Grids */
+    .grid-2 { display: grid; grid-template-columns: 1.2fr 1fr; gap: 20px; }
+    @media (max-width: 768px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+      margin-bottom: 16px;
+    }
+    .card-title { font-size: 1rem; font-weight: 700; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; }
+
+    /* Inputs & Buttons */
+    .search-box {
+      width: 100%;
+      padding: 14px 16px;
+      font-size: 1.05rem;
+      border: 2px solid var(--primary);
+      border-radius: var(--radius);
+      outline: none;
+      margin-bottom: 16px;
+    }
+    .form-group { margin-bottom: 12px; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; color: var(--text-muted); margin-bottom: 4px; }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      background: #fff;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary); outline: none; }
+
+    .btn {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.95rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-primary { background: var(--primary); color: #fff; width: 100%; padding: 12px; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-outline { background: #fff; border: 1px solid var(--border); color: var(--text); }
+    .btn-sm { padding: 6px 10px; font-size: 0.8rem; }
+
+    /* Badges */
+    .badge { padding: 3px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; }
+    .badge-vip { background: #fef08a; color: #854d0e; }
+    .badge-new { background: #e0f2fe; color: #075985; }
+    .badge-sleep { background: #fee2e2; color: #991b1b; }
+
+    /* Customer Profile Box */
+    .customer-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px dashed var(--border); padding-bottom: 12px; margin-bottom: 12px; }
+    .stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; background: var(--bg); padding: 12px; border-radius: 8px; margin-bottom: 14px; text-align: center; }
+    .stat-val { font-size: 1.1rem; font-weight: 700; color: var(--primary); }
+    .stat-lbl { font-size: 0.75rem; color: var(--text-muted); }
+
+    /* Table */
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--border); }
+    th { background: var(--bg); color: var(--text-muted); font-weight: 600; }
+    tr:hover { background: #f8fafc; }
+
+    /* Toast Notification */
+    #toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #1e293b;
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      display: none;
+      z-index: 999;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="brand">
+      <span>📒 Sổ Tay Khách Quen</span>
+      <span id="shopNameDisplay" style="font-weight: 400; font-size: 0.85rem; color: var(--text-muted);">| Shop Demo</span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 10px;">
+      <span id="syncStatus" class="sync-status">● Đã đồng bộ Sheet</span>
+      <button class="btn btn-outline btn-sm" onclick="logout()">Thoát</button>
+    </div>
+  </header>
+
+  <!-- Navigation Tabs -->
+  <nav>
+    <button class="tab-btn active" onclick="switchTab('pos', this)">⚡ Tra cứu & Tích điểm</button>
+    <button class="tab-btn" onclick="switchTab('customers', this)">👥 Danh sách khách (<span id="totalCustCount">0</span>)</button>
+    <button class="tab-btn" onclick="switchTab('reminders', this)">🔔 Nhắc chăm sóc (<span id="reminderCount">0</span>)</button>
+  </nav>
+
+  <main>
+    <!-- TAB 1: TRA CỨU NHANH & TÍCH ĐIỂM TẠI QUẦY -->
+    <section id="tab-pos" class="section active">
+      <div class="grid-2">
+        <!-- Cột trái: Tìm kiếm & Hồ sơ khách -->
+        <div>
+          <div class="card">
+            <div class="card-title">1. Tìm khách hàng theo Số điện thoại</div>
+            <input type="text" id="quickSearchInput" class="search-box" placeholder="Nhập SĐT hoặc 4 số cuối (VD: 0909...)" onkeyup="handleQuickSearch()">
+            
+            <!-- Kết quả tìm kiếm / Hồ sơ khách -->
+            <div id="customerProfileArea">
+              <div style="text-align: center; color: var(--text-muted); padding: 20px 0;">
+                Gõ số điện thoại để tra cứu điểm hoặc thêm khách mới.
+              </div>
+            </div>
+          </div>
+
+          <!-- Lịch sử giao dịch gần nhất của khách đang chọn -->
+          <div class="card" id="customerHistoryCard" style="display: none;">
+            <div class="card-title">Lịch sử mua hàng gần đây</div>
+            <div id="customerOrdersList" style="font-size: 0.85rem; color: var(--text-muted);"></div>
+          </div>
+        </div>
+
+        <!-- Cột phải: Lên đơn & Cộng điểm -->
+        <div>
+          <div class="card">
+            <div class="card-title">2. Ghi nhận đơn hàng & Tích điểm</div>
+            <form id="orderForm" onsubmit="submitOrder(event)">
+              <div class="form-group">
+                <label>Số điện thoại khách *</label>
+                <input type="tel" id="orderPhone" required placeholder="09xxxxxxxx">
+              </div>
+              <div class="form-group">
+                <label>Tên khách hàng (Tự điền nếu khách cũ)</label>
+                <input type="text" id="orderName" required placeholder="VD: Chị Lan">
+              </div>
+              <div class="form-group">
+                <label>Ghi chú sở thích / Size / Địa chỉ</label>
+                <input type="text" id="orderNotes" placeholder="VD: Mặc size M, thích màu pastel">
+              </div>
+              <div class="form-group">
+                <label>Sản phẩm đã mua</label>
+                <input type="text" id="orderItems" placeholder="VD: 2 Áo thun, 1 Quần Jean">
+              </div>
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <div class="form-group">
+                  <label>Giá trị đơn (VNĐ) *</label>
+                  <input type="number" id="orderAmount" required min="0" step="1000" placeholder="500000" oninput="previewPoints()">
+                </div>
+                <div class="form-group">
+                  <label>Dùng điểm trừ tiền</label>
+                  <input type="number" id="orderPointsUsed" value="0" min="0">
+                </div>
+              </div>
+              <div style="background: #eff6ff; padding: 10px; border-radius: 8px; margin-bottom: 14px; font-size: 0.85rem; color: #1e40af;">
+                Điểm tích thêm từ đơn này: <strong id="pointsEarnedPreview">0</strong> điểm <span style="color: var(--text-muted);">(100k = 1 điểm)</span>
+              </div>
+              <button type="submit" class="btn btn-primary">💾 Lưu đơn & Cộng điểm ngay</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: DANH SÁCH KHÁCH HÀNG -->
+    <section id="tab-customers" class="section">
+      <div class="card">
+        <div class="card-title">
+          <span>Tệp khách hàng của cửa hàng</span>
+          <div style="display: flex; gap: 8px;">
+            <select id="filterTag" onchange="renderCustomerTable()" style="width: auto; padding: 6px 10px;">
+              <option value="ALL">Tất cả phân nhóm</option>
+              <option value="VIP">⭐ Khách VIP</option>
+              <option value="SLEEP">💤 Quá 60 ngày chưa mua</option>
+            </select>
+            <button class="btn btn-outline btn-sm" onclick="exportCSV()">📥 Xuất Excel (.CSV)</button>
+          </div>
+        </div>
+        <div style="overflow-x: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Khách hàng</th>
+                <th>Hạng</th>
+                <th>Điểm</th>
+                <th>Tổng chi tiêu</th>
+                <th>Mua gần nhất</th>
+                <th>Ghi chú</th>
+              </tr>
+            </thead>
+            <tbody id="customerTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: NHẮC CHĂM SÓC & ZALO -->
+    <section id="tab-reminders" class="section">
+      <div class="card">
+        <div class="card-title">Danh sách cần nhắn tin chăm sóc hôm nay</div>
+        <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 16px;">
+          Hệ thống tự động lọc khách lâu chưa quay lại (trên 45 ngày) để bạn gửi ưu đãi kéo khách về shop.
+        </p>
+        <div id="reminderList"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast">Thông báo</div>
+
+  <script>
+    // ==========================================
+    // 1. STATE & DỮ LIỆU MẪU (Sẽ thay bằng /api/sync)
+    // ==========================================
+    let AppData = {
+      shopName: "Tiệm Thời Trang Nắng",
+      pointRate: 100000, // 100.000đ = 1 điểm
+      vipThreshold: 3000000, // Trên 3 triệu = VIP
+      customers: [
+        { rowIndex: 2, phone: "0909123456", name: "Chị Minh Anh", tier: "VIP", points: 45, totalSpent: 4500000, lastOrder: "2026-12-01", notes: "Size M, hay mua đầm công sở" },
+        { rowIndex: 3, phone: "0918888999", name: "Anh Hoàng Nam", tier: "Mới", points: 12, totalSpent: 1200000, lastOrder: "2026-10-05", notes: "Mua tặng vợ, thích gói quà kỹ" },
+        { rowIndex: 4, phone: "0987654321", name: "Chị Thu Hà", tier: "VIP", points: 62, totalSpent: 6200000, lastOrder: "2026-09-20", notes: "Khách quen, hay chốt đơn qua Zalo" }
+      ],
+      orders: [
+        { id: "ORD01", date: "2026-12-01", phone: "0909123456", items: "2 Đầm lụa", amount: 1500000, pointsEarned: 15 },
+        { id: "ORD02", date: "2026-10-05", phone: "0918888999", items: "1 Túi xách", amount: 1200000, pointsEarned: 12 }
+      ]
+    };
+
+    // Khởi tạo khi mở trang
+    window.onload = function() {
+      // Kiểm tra token đăng nhập (bỏ comment khi nối API thật)
+      // if (!localStorage.getItem('crm_token')) window.location.href = '/login.html';
+      refreshAllUI();
+      // syncFromServer(); // Gọi API GET /api/sync chạy ngầm
+    };
+
+    // ==========================================
+    // 2. ĐIỀU HƯỚNG TAB
+    // ==========================================
+    function switchTab(tabId, btn) {
+      document.querySelectorAll('.section').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+      document.getElementById('tab-' + tabId).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    // ==========================================
+    // 3. TRA CỨU NHANH 0ms TẠI QUẦY
+    // ==========================================
+    function handleQuickSearch() {
+      const q = document.getElementById('quickSearchInput').value.trim();
+      const profileArea = document.getElementById('customerProfileArea');
+      const historyCard = document.getElementById('customerHistoryCard');
+
+      if (!q) {
+        profileArea.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:20px 0;">Gõ số điện thoại để tra cứu điểm hoặc thêm khách mới.</div>`;
+        historyCard.style.display = 'none';
+        return;
+      }
+
+      const found = AppData.customers.find(c => c.phone.includes(q));
+
+      if (found) {
+        // Tự động điền sang form bên phải
+        document.getElementById('orderPhone').value = found.phone;
+        document.getElementById('orderName').value = found.name;
+        document.getElementById('orderNotes').value = found.notes || '';
+
+        const badgeClass = found.tier === 'VIP' ? 'badge-vip' : 'badge-new';
+        profileArea.innerHTML = `
+          <div class="customer-header">
+            <div>
+              <h3 style="font-size:1.15rem;">${found.name}</h3>
+              <div style="color:var(--text-muted);font-size:0.9rem;">📞 ${found.phone}</div>
+            </div>
+            <span class="badge ${badgeClass}">${found.tier}</span>
+          </div>
+          <div class="stat-row">
+            <div><div class="stat-val">${found.points}</div><div class="stat-lbl">Điểm hiện có</div></div>
+            <div><div class="stat-val">${formatMoney(found.totalSpent)}</div><div class="stat-lbl">Tổng chi tiêu</div></div>
+            <div><div class="stat-val">${found.lastOrder}</div><div class="stat-lbl">Mua gần nhất</div></div>
+          </div>
+          <div style="background:#fffbeb;padding:10px;border-radius:8px;font-size:0.85rem;color:#92400e;">
+            📝 <strong>Ghi chú:</strong> ${found.notes || 'Chưa có ghi chú'}
+          </div>
+        `;
+
+        // Hiện lịch sử đơn hàng
+        const custOrders = AppData.orders.filter(o => o.phone === found.phone);
+        historyCard.style.display = 'block';
+        document.getElementById('customerOrdersList').innerHTML = custOrders.length
+          ? custOrders.map(o => `<div style="padding:8px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;">
+              <span><strong>${o.date}</strong>: ${o.items}</span>
+              <span style="color:var(--text);font-weight:600;">${formatMoney(o.amount)} (+${o.pointsEarned}đ)</span>
+            </div>`).join('')
+          : 'Chưa có lịch sử đơn chi tiết.';
+      } else {
+        // Khách mới hoàn toàn -> Đưa SĐT sang form tạo mới
+        document.getElementById('orderPhone').value = q;
+        document.getElementById('orderName').value = '';
+        document.getElementById('orderNotes').value = '';
+        historyCard.style.display = 'none';
+        profileArea.innerHTML = `
+          <div style="background:#f0fdf4;border:1px solid #bbf7d0;padding:14px;border-radius:8px;color:#166534;">
+            ✨ <strong>Khách hàng mới!</strong> Điền tên và giá trị đơn ở cột bên phải để tự động tạo thẻ thành viên.
+          </div>
+        `;
+      }
+    }
+
+    // ==========================================
+    // 4. LƯU ĐƠN HÀNG & CỘNG ĐIỂM (OPTIMISTIC UI)
+    // ==========================================
+    function previewPoints() {
+      const amount = Number(document.getElementById('orderAmount').value) || 0;
+      const earned = Math.floor(amount / AppData.pointRate);
+      document.getElementById('pointsEarnedPreview').innerText = earned;
+    }
+
+    async function submitOrder(e) {
+      e.preventDefault();
+      const phone = document.getElementById('orderPhone').value.trim();
+      const name = document.getElementById('orderName').value.trim();
+      const notes = document.getElementById('orderNotes').value.trim();
+      const items = document.getElementById('orderItems').value.trim() || 'Mua lẻ tại quầy';
+      const amount = Number(document.getElementById('orderAmount').value);
+      const pointsUsed = Number(document.getElementById('orderPointsUsed').value) || 0;
+      const pointsEarned = Math.floor(amount / AppData.pointRate);
+      const today = new Date().toISOString().split('T')[0];
+
+      let customer = AppData.customers.find(c => c.phone === phone);
+
+      if (customer) {
+        customer.name = name;
+        customer.notes = notes;
+        customer.points = Math.max(0, customer.points - pointsUsed + pointsEarned);
+        customer.totalSpent += amount;
+        customer.lastOrder = today;
+        if (customer.totalSpent >= AppData.vipThreshold) customer.tier = 'VIP';
+      } else {
+        customer = {
+          rowIndex: AppData.customers.length + 2,
+          phone, name, notes,
+          tier: amount >= AppData.vipThreshold ? 'VIP' : 'Mới',
+          points: pointsEarned,
+          totalSpent: amount,
+          lastOrder: today
+        };
+        AppData.customers.unshift(customer);
+      }
+
+      AppData.orders.unshift({
+        id: 'ORD' + Date.now(),
+        date: today,
+        phone, items, amount, pointsEarned
+      });
+
+      // Cập nhật giao diện ngay lập tức (0ms)
+      refreshAllUI();
+      document.getElementById('quickSearchInput').value = phone;
+      handleQuickSearch();
+      document.getElementById('orderItems').value = '';
+      document.getElementById('orderAmount').value = '';
+      document.getElementById('orderPointsUsed').value = '0';
+      previewPoints();
+
+      showToast(`✅ Đã lưu đơn & cộng +${pointsEarned} điểm cho ${name}`);
+
+      // Đồng bộ ngầm xuống Vercel -> Google Sheets
+      syncActionToServer('ADD_ORDER', { customer, items, amount, pointsEarned, pointsUsed });
+    }
+
+    // ==========================================
+    // 5. RENDER BẢNG KHÁCH HÀNG & NHẮC ZALO
+    // ==========================================
+    function refreshAllUI() {
+      document.getElementById('totalCustCount').innerText = AppData.customers.length;
+      renderCustomerTable();
+      renderReminders();
+    }
+
+    function renderCustomerTable() {
+      const filter = document.getElementById('filterTag').value;
+      const tbody = document.getElementById('customerTableBody');
+      const now = new Date();
+
+      const filtered = AppData.customers.filter(c => {
+        if (filter === 'VIP') return c.tier === 'VIP';
+        if (filter === 'SLEEP') {
+          const diffDays = (now - new Date(c.lastOrder)) / (1000 * 60 * 60 * 24);
+          return diffDays > 60;
+        }
+        return true;
+      });
+
+      tbody.innerHTML = filtered.map(c => `
+        <tr style="cursor:pointer;" onclick="selectCustomerFromTable('${c.phone}')">
+          <td><strong>${c.name}</strong><br><span style="color:var(--text-muted);font-size:0.8rem;">${c.phone}</span></td>
+          <td><span class="badge ${c.tier === 'VIP' ? 'badge-vip' : 'badge-new'}">${c.tier}</span></td>
+          <td><strong>${c.points}</strong></td>
+          <td>${formatMoney(c.totalSpent)}</td>
+          <td>${c.lastOrder}</td>
+          <td style="color:var(--text-muted);font-size:0.85rem;">${c.notes || '-'}</td>
+        </tr>
+      `).join('');
+    }
+
+    function selectCustomerFromTable(phone) {
+      document.querySelector('.tab-btn').click();
+      document.getElementById('quickSearchInput').value = phone;
+      handleQuickSearch();
+    }
+
+    function renderReminders() {
+      const now = new Date();
+      const needCare = AppData.customers.filter(c => {
+        const diffDays = (now - new Date(c.lastOrder)) / (1000 * 60 * 60 * 24);
+        return diffDays >= 45;
+      });
+
+      document.getElementById('reminderCount').innerText = needCare.length;
+      const container = document.getElementById('reminderList');
+
+      if (!needCare.length) {
+        container.innerHTML = `<div style="color:var(--text-muted);">Tuyệt vời! Hôm nay chưa có khách nào quá hạn chăm sóc.</div>`;
+        return;
+      }
+
+      container.innerHTML = needCare.map(c => {
+        const msg = `Chào ${c.name}, ${AppData.shopName} gửi tặng bạn voucher giảm 10% cho đơn hàng tiếp theo nhé! Hiện bạn đang có ${c.points} điểm tích lũy tại shop ạ.`;
+        return `
+          <div style="border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+            <div>
+              <strong>${c.name}</strong> (${c.phone}) <span class="badge badge-sleep">Lần cuối: ${c.lastOrder}</span>
+              <div style="font-size:0.85rem;color:var(--text-muted);margin-top:4px;">"${msg}"</div>
+            </div>
+            <button class="btn btn-outline btn-sm" onclick="copyZaloMessage('${msg.replace(/'/g, "\\'")}')">📋 Copy tin nhắn Zalo</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function copyZaloMessage(text) {
+      navigator.clipboard.writeText(text);
+      showToast('📋 Đã copy mẫu tin nhắn! Mở Zalo và dán để gửi.');
+    }
+
+    // ==========================================
+    // 6. TIỆN ÍCH: XUẤT EXCEL CSV & ĐỒNG BỘ API
+    // ==========================================
+    function exportCSV() {
+      let csv = "\uFEFFSo Dien Thoai,Ten Khach Hang,Hang The,Diem Tich Luy,Tong Chi Tieu,Ngay Mua Cuoi,Ghi Chu\n";
+      AppData.customers.forEach(c => {
+        csv += `"${c.phone}","${c.name}","${c.tier}",${c.points},${c.totalSpent},"${c.lastOrder}","${c.notes || ''}"\n`;
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `Khach_Hang_${new Date().toISOString().split('T')[0]}.csv`;
+      link.click();
+    }
+
+    async function syncActionToServer(type, payload) {
+      const statusEl = document.getElementById('syncStatus');
+      statusEl.innerText = '↻ Đang lưu Sheet...';
+      statusEl.classList.add('syncing');
+
+      try {
+        // Mở comment đoạn fetch bên dưới khi bạn deploy kèm thư mục /api trên Vercel
+        /*
+        const res = await fetch('/api/action', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type, payload })
+        });
+        if (!res.ok) throw new Error('Lỗi đồng bộ');
+        */
+        setTimeout(() => {
+          statusEl.innerText = '● Đã đồng bộ Sheet';
+          statusEl.classList.remove('syncing');
+        }, 600);
+      } catch (err) {
+        statusEl.innerText = '⚠ Lỗi mạng (Chưa lưu)';
+        showToast('⚠ Mất kết nối, dữ liệu tạm lưu trên máy.');
+      }
+    }
+
+    function formatMoney(num) {
+      return Number(num).toLocaleString('vi-VN') + 'đ';
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.innerText = msg;
+      t.style.display = 'block';
+      setTimeout(() => { t.style.display = 'none'; }, 3000);
+    }
+
+    function logout() {
+      localStorage.removeItem('crm_token');
+      showToast('Đã đăng xuất');
+    }
+  </script>
+</body>
+</html>
